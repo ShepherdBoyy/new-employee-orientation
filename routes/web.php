@@ -101,6 +101,7 @@ Route::middleware("test")->group(function () {
         Route::post("/jd/signed", [OrientationController::class, "uploadSignedJobDescription"])->name("jd.signed.upload");
         Route::get("/folders/{folder:slug}", [OrientationController::class, "showFolder"])->name("folders.show");
         Route::post("/folders/{folder}/complete", [OrientationController::class, "completeFolder"])->name("folders.complete");
+        Route::post("/slides/{slide}/viewed", [OrientationController::class, "recordSlideView"])->name("slides.viewed");
         Route::get("/acknowledgement", [OrientationController::class, "acknowledgement"])->name("acknowledgement");
         Route::post("/acknowledgement", [OrientationController::class, "submitAcknowledgement"])->name("acknowledgement.submit");
         Route::get("/completed", [OrientationController::class, "completed"])->name("completed");

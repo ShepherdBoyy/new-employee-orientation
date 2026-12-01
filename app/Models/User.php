@@ -178,6 +178,11 @@ class User extends Authenticatable
         return $this->hasMany(FolderCompletion::class);
     }
 
+    public function slideViews(): HasMany
+    {
+        return $this->hasMany(SlideView::class);
+    }
+
     public function orientationAcknowledgement(): HasOne
     {
         return $this->hasOne(OrientationAcknowledgement::class);

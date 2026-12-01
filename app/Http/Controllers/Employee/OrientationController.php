@@ -7,11 +7,15 @@ use App\Mail\OrientationCompletedMail;
 use App\Models\Folder;
 use App\Models\FolderCompletion;
 use App\Models\OrientationAcknowledgement;
+use App\Models\Slide;
+use App\Models\SlideView;
 use App\Models\User;
 use App\Notifications\OrientationCompleted;
 use App\Support\Base64FileStorage;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
@@ -131,21 +135,15 @@ class OrientationController extends Controller
     public function showFolder(Folder $folder): Response|RedirectResponse
     {
         $user = Auth::user();
-        $folders = $user->company->foldersForEmployee($user)->values();
-        $folderIndex = $folders->search(fn($f) => $f->id === $folder->id);
+        
+        abort_unless($this->isFolderVisibleTo($user, $folder), 403, "You do not have access to this folder");
 
-        abort_if($folderIndex === false, 403, "You do not have access to this folder");
-
-        $completedIds = FolderCompletion::where("user_id", $user->id)
-            ->pluck("folder_id")
-            ->toArray();
-
-        for ($i = 0; $i < $folderIndex; $i++) {
-            if (!in_array($folders[$i]->id, $completedIds)) {
-                return redirect()->route("employee.folders.index")
-                    ->withErrors(["folder" => "You must complete the previous module first"]);
-            }
+        if (!$this->previousModulesCompleted($user, $folder)) {
+            return redirect()->route("employee.folders.index")
+                ->withErrors(["folder" => "You must complete the previous module first"]);
         }
+
+        $isCompleted = $user->hasCompletedFolder($folder);
 
         $folder->load("keyTopics.slides");
 
@@ -161,6 +159,11 @@ class OrientationController extends Controller
                     "topic_name" => $topic->label
                 ]);
             })->values();
+        
+        $viewedSlideIds = SlideView::where("user_id", $user->id)
+            ->whereIn("slide_id", $slides->pluck("id"))
+            ->pluck("slide_id")
+            ->values();
 
         return Inertia::render("Employee/FolderViewer", [
             "folder" => [
@@ -169,8 +172,42 @@ class OrientationController extends Controller
                 "name" => $folder->name
             ],
             "slides" => $slides,
-            "isCompleted" => in_array($folder->id, $completedIds)
+            "isCompleted" => $isCompleted,
+            "viewedSlideIds" => $viewedSlideIds
         ]);
+    }
+
+    public function recordSlideView(Slide $slide): JsonResponse
+    {
+        $user = Auth::user();
+        $folder = $slide->folder;
+
+        abort_unless($this->isFolderVisibleTo($user, $folder), 403, "You do not have access to this module");
+        abort_unless($this->previousModulesCompleted($user, $folder), 403, "You must complete the previous module first");
+
+        $slideIds = $folder->orderedSlides()->pluck("id");
+        $position = $slideIds->search($slide->id);
+
+        abort_if($position === false, 404);
+        
+        $earlierIds = $slideIds->take($position);
+
+        $viewedEarlier = SlideView::where("user_id", $user->id)
+            ->whereIn("slide_id", $earlierIds)
+            ->count();
+        
+        if ($viewedEarlier < $earlierIds->count()) {
+            return response()->json([
+                "message" => "Previous slides in this module must be viewed first"
+            ], 422);
+        }
+
+        SlideView::firstOrCreate(
+            ["user_id" => $user->id, "slide_id" => $slide->id],
+            ["viewed_at" => now()]
+        );
+
+        return response()->json(["viewed" => true]);
     }
 
     public function completeFolder(Folder $folder): RedirectResponse
@@ -179,6 +216,31 @@ class OrientationController extends Controller
         $folders = $user->company->foldersForEmployee($user);
 
         abort_unless($folders->contains("id", $folder->id), 403);
+
+        if (!$user->hasCompletedFolder($folder)) {
+            if (!$this->previousModulesCompleted($user, $folder)) {
+                return redirect()->route("employee.folders.index")
+                    ->withErrors(["folder" => "You must complete the previous module first"]);
+            }
+
+            $slideIds = $folder->orderedSlides()->pluck("id");
+
+            if ($slideIds->isEmpty()) {
+                return back()->withErrors([
+                    "error" => "This module has no content yet. Please contact your administrator"
+                ]);
+            }
+
+            $viewedCount = SlideView::where("user_id", $user->id)
+                ->whereIn("slide_id", $slideIds)
+                ->count();
+
+            if ($viewedCount < $slideIds->count()) {
+                return back()->withErrors([
+                    "error" => "You must view every slide in this module before completing it"
+                ]);
+            }
+        }
 
         FolderCompletion::firstOrCreate(
             ["user_id" => $user->id, "folder_id" => $folder->id],
@@ -321,5 +383,30 @@ class OrientationController extends Controller
     public function locked(): Response
     {
         return Inertia::render("Employee/AccountExpired");
+    }
+
+    private function foldersFor(User $user): Collection
+    {
+        return $user->company->foldersForEmployee($user)->values();
+    }
+
+    private function isFolderVisibleTo(User $user, Folder $folder): bool
+    {
+        return $this->foldersFor($user)->contains("id", $folder->id);
+    }
+
+    private function previousModulesCompleted(User $user, Folder $folder): bool
+    {
+        $folders = $this->foldersFor($user);
+        $index = $folders->search(fn($f) => $f->id === $folder->id);
+
+        if ($index === false) {
+            return false;
+        }
+
+        $completedIds = FolderCompletion::where("user_id", $user->id)
+            ->pluck("folder_id");
+
+        return $folders->take($index)->every(fn($f) => $completedIds->contains($f->id));
     }
 }

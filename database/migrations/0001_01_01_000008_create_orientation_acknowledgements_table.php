@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string("signature_path");
             $table->string("photo_path");
             $table->string("integrity_hash");
+            $table->unsignedTinyInteger("integrity_version")->default(1)->after("integrity_hash");
             $table->string("ip_address");
             $table->text('user_agent');
             $table->timestamp("acknowledged_at");

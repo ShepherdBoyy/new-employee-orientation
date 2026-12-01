@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class Folder extends Model
@@ -97,6 +98,19 @@ class Folder extends Model
         return $this->completions()
             ->where("user_id", $user->id)
             ->exists();
+    }
+
+    public function orderedSlides(): Collection
+    {
+        return Slide::query()
+            ->select("slides.*")
+            ->join("folder_key_topics", "folder_key_topics.id", "=", "slides.folder_key_topic_id")
+            ->where("slides.folder_id", $this->id)
+            ->orderBy("folder_key_topics.order")
+            ->orderBy("folder_key_topics.id")
+            ->orderBy("slides.order")
+            ->orderBy("slides.id")
+            ->get();
     }
 
     public function slideCount(): int

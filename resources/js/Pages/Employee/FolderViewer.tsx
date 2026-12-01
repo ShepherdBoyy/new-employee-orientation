@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Link, router } from "@inertiajs/react";
+import { useEffect, useRef, useState } from "react";
+import axios from "axios";
+import { Link, router, usePage } from "@inertiajs/react";
 import { cn } from "@/lib/utils";
 import {
     ArrowLeft,
@@ -30,23 +31,59 @@ interface Props {
     folder: Folder;
     slides: Slide[];
     isCompleted: boolean;
+    viewedSlideIds: number[];
 }
 
-export default function FolderViewer({ folder, slides, isCompleted }: Props) {
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [reachedEnd, setReachedEnd] = useState(isCompleted);
-    const [completing, setCompleting] = useState(false);
-    const [highestViewedIndex, setHighestViewedIndex] = useState(
-        isCompleted ? slides.length - 1 : 0,
+export default function FolderViewer({
+    folder,
+    slides,
+    isCompleted,
+    viewedSlideIds,
+}: Props) {
+    const { errors } = usePage().props as {
+        errors?: Record<string, string>;
+    };
+
+    const serverViewed = new Set<number>(viewedSlideIds);
+    const firstUnviewedIndex = slides.findIndex((s) => !serverViewed.has(s.id));
+    const allViewed = slides.length > 0 && firstUnviewedIndex === -1;
+    const resumeIndex =
+        isCompleted || allViewed
+            ? Math.max(slides.length - 1, 0)
+            : firstUnviewedIndex;
+
+    const [currentIndex, setCurrentIndex] = useState(
+        isCompleted ? 0 : resumeIndex,
     );
+    const [reachedEnd, setReachedEnd] = useState(isCompleted || allViewed);
+    const [completing, setCompleting] = useState(false);
+    const [highestViewedIndex, setHighestViewedIndex] = useState(resumeIndex);
     const [watchedVideoIds, setWatchedVideoIds] = useState<Set<number>>(
         () =>
             new Set(
-                isCompleted
-                    ? slides.filter((s) => s.type === "video").map((s) => s.id)
-                    : [],
+                slides
+                    .filter(
+                        (s) =>
+                            s.type === "video" &&
+                            (isCompleted || serverViewed.has(s.id)),
+                    )
+                    .map((s) => s.id),
             ),
     );
+
+    const reportedIds = useRef<Set<number>>(new Set(viewedSlideIds));
+    const reportQueue = useRef<Promise<unknown>>(Promise.resolve());
+
+    function reportSlideViewed(slideId: number) {
+        if (isCompleted || reportedIds.current.has(slideId)) return;
+        reportedIds.current.add(slideId);
+
+        reportQueue.current = reportQueue.current
+            .then(() => axios.post(`/orientation/slides/${slideId}/viewed`))
+            .catch(() => {
+                reportedIds.current.delete(slideId);
+            });
+    }
 
     const currentSlide = slides[currentIndex];
     const previousSlide = currentIndex > 0 ? slides[currentIndex - 1] : null;
@@ -63,7 +100,16 @@ export default function FolderViewer({ folder, slides, isCompleted }: Props) {
 
     function handleVideoEnded(slideId: number) {
         setWatchedVideoIds((prev) => new Set(prev).add(slideId));
+        reportSlideViewed(slideId);
     }
+
+    // Images count as viewed once they are on screen; videos only when they end.
+    useEffect(() => {
+        if (currentSlide && currentSlide.type === "image") {
+            reportSlideViewed(currentSlide.id);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentSlide?.id]);
 
     function goToIndex(index: number) {
         if (index > highestViewedIndex) return;
@@ -87,8 +133,13 @@ export default function FolderViewer({ folder, slides, isCompleted }: Props) {
         if (!isFirst) setCurrentIndex((prev) => prev - 1);
     }
 
-    function handleComplete() {
+    async function handleComplete() {
         setCompleting(true);
+
+        // Make sure every queued "slide viewed" report has reached the server
+        // before asking it to complete the module.
+        await reportQueue.current;
+
         router.post(
             `/orientation/folders/${folder.id}/complete`,
             {},
@@ -296,6 +347,12 @@ export default function FolderViewer({ folder, slides, isCompleted }: Props) {
                             {currentVideoBlocking && (
                                 <p className="text-xs text-muted-foreground">
                                     Finish watching the video to continue
+                                </p>
+                            )}
+
+                            {(errors?.error || errors?.folder) && (
+                                <p className="text-xs text-destructive">
+                                    {errors.error ?? errors.folder}
                                 </p>
                             )}
                         </div>
