@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exports\EmployeesExport;
 use App\Http\Controllers\Controller;
 use App\Mail\EmployeeWelcomeMail;
-use App\Models\Company;
+use App\Models\Company; 
 use App\Models\User;
 use App\Support\AuditLogger;
 use Auth;
@@ -260,6 +260,15 @@ class UserController extends Controller
 
         abort_if(!$acknowledgement, 404, "This employee has not submitted their acknowledgement yet");
 
+        if (!$acknowledgement->verifyIntegrity()) {
+            AuditLogger::record(
+                "integrity_failed",
+                "Integrity check FAILED for \"{$user->name}\"'s acknowledgement record; certificate not issued",
+                $user
+            );
+            abort(409, "This acknowledgement record failed its integrity check, so no certificate was issued. Please contact your system administrator");
+        }
+
         AuditLogger::record(
             "exported",
             "Exported acknowledgement PDF for \"{$user->name}\"",
@@ -298,6 +307,7 @@ class UserController extends Controller
             "jobPosition" => $user->jobPosition?->name,
             "companyName" => $user->company?->name,
             "acknowledgedAt" => $acknowledgement->acknowledged_at->format("F j, Y"),
+            "integrityCode" => strtoupper(substr($acknowledgement->integrity_hash, 0, 16)),
             "modules" => $modules,
             "fullNameConfirmation" => $acknowledgement->full_name_confirmation,
             "signaturePath" => $signaturePath,

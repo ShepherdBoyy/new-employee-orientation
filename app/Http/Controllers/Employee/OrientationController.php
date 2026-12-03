@@ -318,15 +318,27 @@ class OrientationController extends Controller
             $user->id . "_" . now()->timestamp . "_photo.jpg"
         );
 
-        $acknowledgedAt = now()->format("F j, Y g:i A");
+        $acknowledgedAt = now()->startOfSecond();
+        $ipAddress = (string) $request->ip();
+        $userAgent = (string) $request->userAgent();
 
-        $hash = OrientationAcknowledgement::generateHash(
+        $hash = OrientationAcknowledgement::fingerprint(
             $user->id,
             $validated["full_name"],
             $signaturePath,
             $photoPath,
-            $acknowledgedAt
+            $acknowledgedAt,
+            $ipAddress,
+            $userAgent
         );
+
+        if ($hash === null) {
+            Storage::disk("private")->delete([$signaturePath, $photoPath]);
+
+            return back()->withErrors([
+                "error" => "We could not save your signature or photo. Please try again"
+            ]);
+        }
 
         OrientationAcknowledgement::create([
             "user_id" => $user->id,
@@ -334,17 +346,20 @@ class OrientationController extends Controller
             "signature_path" => $signaturePath,
             "photo_path" => $photoPath,
             "integrity_hash" => $hash,
+            "integrity_version" => OrientationAcknowledgement::HASH_VERSION,
             "ip_address" => $request->ip(),
             "user_agent" => $request->userAgent(),
             "acknowledged_at" => $acknowledgedAt
         ]);
+
+        $acknowledgedAtLabel = $acknowledgedAt->format("F j, Y g:i A");
 
         $admins = User::where("role", "admin")->get();
         foreach ($admins as $admin) {
             $admin->notify(new OrientationCompleted($user));
 
             Mail::to($admin->email)->send(
-                new OrientationCompletedMail($user, $acknowledgedAt)
+                new OrientationCompletedMail($user, $acknowledgedAtLabel)
             );
         }
 

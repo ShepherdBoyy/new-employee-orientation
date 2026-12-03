@@ -395,6 +395,11 @@
                     an official digital record of the employee's completion and acknowledgment of the orientation
                     program. Generated on {{ $generatedAt }}.
                 </p>
+
+                <p>
+                    Record integrity code: {{ $integrityCode }}. The underlying record passed its integrity
+                    check when this certificate was generated.
+                </p>
             </div>
         </div>
     </div>
