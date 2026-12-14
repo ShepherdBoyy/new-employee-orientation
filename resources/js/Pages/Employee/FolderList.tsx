@@ -33,22 +33,34 @@ export default function FolderList({ folders, allCompleted, user }: Props) {
                             Orientation Modules
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Complete each topic in sequence. Finish all{" "}
-                            {folders.length} to move on to your final
-                            acknowledgement.
+                            {folders.length > 0
+                                ? `Complete each topic in sequence. Finish all ${folders.length} to move on to your final acknowledgement.`
+                                : "Your modules will appear here once they have been assigned to you."}
                         </p>
                     </div>
                 </div>
 
-                <div className="grid flex-1 gap-6 content-start sm:grid-cols-2 lg:grid-cols-3">
-                    {folders.map((folder, index) => (
-                        <FolderModuleCard
-                            key={folder.id}
-                            folder={folder}
-                            index={index}
-                        />
-                    ))}
-                </div>
+                {folders.length === 0 ? (
+                    <div className="rounded-2xl border bg-muted/30 p-8 text-center">
+                        <p className="text-sm font-medium">
+                            No modules have been assigned to you yet.
+                        </p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Please contact your administrator. Your account may
+                            still need to be set up.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="grid flex-1 gap-6 content-start sm:grid-cols-2 lg:grid-cols-3">
+                        {folders.map((folder, index) => (
+                            <FolderModuleCard
+                                key={folder.id}
+                                folder={folder}
+                                index={index}
+                            />
+                        ))}
+                    </div>
+                )}
 
                 {allCompleted && (
                     <div className="mt-8 flex flex-col items-center gap-3 rounded-2xl border bg-muted/30 p-6 text-center">

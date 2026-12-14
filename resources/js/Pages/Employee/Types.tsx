@@ -6,8 +6,8 @@ export enum OnboardingStep {
 
 export type OnboardingUser = {
     name: string;
-    jobPosition: string;
-    companyName: string;
-    jd_path: string;
+    jobPosition: string | null;
+    companyName: string | null;
+    jd_path: string | null;
     signed_jd_submitted: boolean;
 };

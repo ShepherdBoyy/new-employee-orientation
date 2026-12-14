@@ -61,19 +61,36 @@ export interface Employee {
     status: "not_started" | "in_progress" | "acknowledged";
 }
 
+interface Stats {
+    total: number;
+    acknowledged: number;
+    in_progress: number;
+    not_started: number;
+}
+
 interface Props {
     employees: Paginated<Employee>;
     companies: CompanyWithJobs[];
+    stats: Stats;
     filters: {
-        search?: string;
+        search?: string | null;
+        company_id?: string | null;
+        status?: string | null;
         per_page: number;
     };
 }
 
-function Employees({ employees: initialEmployees, companies, filters }: Props) {
+function Employees({
+    employees: initialEmployees,
+    companies,
+    stats,
+    filters,
+}: Props) {
     const [search, setSearch] = useState(filters.search ?? "");
-    const [companyFilter, setCompanyFilter] = useState("all");
-    const [statusFilter, setStatusFilter] = useState("all");
+    const [companyFilter, setCompanyFilter] = useState(
+        filters.company_id ?? "all",
+    );
+    const [statusFilter, setStatusFilter] = useState(filters.status ?? "all");
     const [employees, setEmployees] = useState(initialEmployees);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingEmployee, setEditingEmployee] = useState<Employee | null>(
@@ -88,22 +105,13 @@ function Employees({ employees: initialEmployees, companies, filters }: Props) {
 
     useEffect(() => setEmployees(initialEmployees), [initialEmployees]);
 
-    const employeeStats = useMemo(() => {
-        const data = employees.data;
-
-        return {
-            total: employees.total,
-            ongoing: data.filter(
-                (employee) => employee.status === "in_progress",
-            ).length,
-            acknowledged: data.filter(
-                (employee) => employee.status === "acknowledged",
-            ).length,
-            not_started: data.filter(
-                (employee) => employee.status === "not_started",
-            ).length,
-        };
-    }, [employees]);
+    // Counts come from the server, so they cover every page, not just this one.
+    const employeeStats = {
+        total: stats.total,
+        ongoing: stats.in_progress,
+        acknowledged: stats.acknowledged,
+        not_started: stats.not_started,
+    };
 
     function StatCard({
         label,
@@ -131,14 +139,6 @@ function Employees({ employees: initialEmployees, companies, filters }: Props) {
             </>
         );
     }
-
-    const filteredEmployee = useMemo(() => {
-        return employees.data.filter((employee) => {
-            const matchesStatus =
-                statusFilter === "all" || employee.status === statusFilter;
-            return matchesStatus;
-        });
-    }, [employees, search, companyFilter, statusFilter]);
 
     function clearFilters() {
         setSearch("");
@@ -219,72 +219,78 @@ function Employees({ employees: initialEmployees, companies, filters }: Props) {
         companyFilter !== "all" ||
         statusFilter !== "all";
 
-    const handleSearch = useDebouncedCallback((searchValue, companyValue) => {
+    // Search, company, status and paging all live in the URL, so every control
+    // sends all of them together. Otherwise changing one would reset the others.
+    type Query = {
+        search: string;
+        company: string;
+        status: string;
+        page: number;
+        perPage?: number;
+    };
+
+    function visit(q: Query) {
         router.get(
             "/admin/users/employees",
             {
+                search: q.search.trim() || undefined,
+                company_id: q.company !== "all" ? q.company : undefined,
+                status: q.status !== "all" ? q.status : undefined,
+                per_page: q.perPage ?? filters.per_page,
+                page: q.page,
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    }
+
+    const handleSearch = useDebouncedCallback(
+        (searchValue: string, companyValue: string, statusValue: string) => {
+            visit({
                 search: searchValue,
-                company_id: companyValue, // Include company filter here
+                company: companyValue,
+                status: statusValue,
                 page: 1,
-            },
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
-    }, 300);
+            });
+        },
+        300,
+    );
 
-    const handleSearchChange = (e) => {
-        setSearch(e);
-        handleSearch(e, companyFilter); // Pass current company state
+    const handleSearchChange = (value: string) => {
+        setSearch(value);
+        handleSearch(value, companyFilter, statusFilter);
     };
 
-    const handleCompanyChange = (e) => {
-        const value = e;
+    const handleCompanyChange = (value: string) => {
         setCompanyFilter(value);
-
-        // Trigger immediate request or debounced search with the new company value
-        router.get(
-            "/admin/users/employees",
-            {
-                search: search || undefined,
-                company_id: value === "all" ? undefined : value,
-                page: 1,
-            },
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
+        visit({ search, company: value, status: statusFilter, page: 1 });
     };
+
+    const handleStatusChange = (value: string) => {
+        setStatusFilter(value);
+        visit({ search, company: companyFilter, status: value, page: 1 });
+    };
+
     const handlePageChange = (page: number) => {
-        router.get(
-            "/admin/users/employees",
-            {
-                page,
-                per_page: filters.per_page,
-            },
-            {
-                preserveState: true,
-                preserveScroll: true,
-            },
-        );
+        visit({
+            search,
+            company: companyFilter,
+            status: statusFilter,
+            page,
+        });
     };
 
     const handlePerPageChange = (perPage: number) => {
-        router.get(
-            "/admin/users/employees",
-            {
-                page: 1,
-                per_page: perPage,
-            },
-            {
-                preserveState: true,
-                preserveScroll: true,
-            },
-        );
+        visit({
+            search,
+            company: companyFilter,
+            status: statusFilter,
+            page: 1,
+            perPage,
+        });
     };
     return (
         <>
@@ -357,7 +363,7 @@ function Employees({ employees: initialEmployees, companies, filters }: Props) {
                     onCompanyChange={handleCompanyChange}
                     companies={companies}
                     statusFilter={statusFilter}
-                    onStatusChange={setStatusFilter}
+                    onStatusChange={handleStatusChange}
                     onClear={clearFilters}
                     hasActiveFilters={hasActiveFilters}
                 />
@@ -369,17 +375,21 @@ function Employees({ employees: initialEmployees, companies, filters }: Props) {
                         </div>
                         <div>
                             <p className="text-sm font-medium">
-                                No employees yet
+                                {hasActiveFilters
+                                    ? "No employees match your filters"
+                                    : "No employees yet"}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                Create one to get started.
+                                {hasActiveFilters
+                                    ? "Try changing or clearing the filters."
+                                    : "Create one to get started."}
                             </p>
                         </div>
                     </div>
                 ) : (
                     <div className="rounded-xl  ">
                         <EmployeeTable
-                            employees={filteredEmployee}
+                            employees={employees.data}
                             onView={(employee) => {
                                 setViewingEmployee(employee);
                                 setDrawerOpen(true);

@@ -29,7 +29,12 @@ type Props = {
     onClose: () => void;
 };
 
-export default function RemoveJobDialog({ job, companyName, isOpen, onClose }: Props) {
+export default function RemoveJobDialog({
+    job,
+    companyName,
+    isOpen,
+    onClose,
+}: Props) {
     function deleteHandle() {
         if (!job) return;
 
@@ -39,7 +44,16 @@ export default function RemoveJobDialog({ job, companyName, isOpen, onClose }: P
                 preserveScroll: true,
                 onSuccess: (message) => {
                     onClose();
-                    toast.success(message.props.success, { position: "top-center" });
+                    toast.success(message.props.success, {
+                        position: "top-center",
+                    });
+                },
+                onError: (errors) => {
+                    onClose();
+                    toast.error(
+                        Object.values(errors)[0] ?? "Could not unlink the job position",
+                        { position: "top-center" },
+                    );
                 },
             },
         );

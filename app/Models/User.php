@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -69,11 +70,7 @@ class User extends Authenticatable
              return false;
         }
 
-        if (!$this->relationLoaded("company")) {
-            $this->load("company");
-        }
-
-        $folders = $this->company->foldersForEmployee($this);
+        $folders = $this->orientationFolders();
 
         if ($folders->isEmpty()) {
             return false;
@@ -84,6 +81,15 @@ class User extends Authenticatable
             ->toArray();
 
         return $folders->every(fn(Folder $folder) => in_array($folder->id, $completedIds));
+    }
+
+    public function orientationFolders(): Collection
+    {
+        if (!$this->company) {
+            return new Collection();
+        }
+
+        return $this->company->foldersForEmployee($this);
     }
 
     public function hasCompletedFolder(Folder $folder): bool
@@ -125,11 +131,7 @@ class User extends Authenticatable
             return [];
         }
 
-        if (!$this->relationLoaded("company")) {
-            $this->load("company");
-        }
-
-        $folders = $this->company->foldersForEmployee($this)->load("keyTopics");
+        $folders = $this->company->orientationFolders()->load("keyTopics");
 
         $completedIds = $this->folderCompletions()
             ->pluck("folder_id")
@@ -153,14 +155,22 @@ class User extends Authenticatable
     public static function generateDefaultPassword(string $fullName): string
     {
         $parts = preg_split("/\s+/", trim($fullName));
-        $lastName = end($parts);
-        $lastName = Str::lower(Str::slug($lastName, ""));
-        $randomDigits = random_int(1000, 9999);
+        $lastName = Str::lower(Str::slug(end($parts), ""));
 
-        // return "{$lastName}-neo@" . "{$randomDigits}";
-
-        // uncomment if you want to test without random digits <lastname>-neo@<currentYear>
         return "{$lastName}-neo@" . now()->year;
+    }
+
+    public static function generateTemporaryPassword(int $length = 2): string
+    {
+        $alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+        $last = strlen($alphabet) - 1;
+        $password = "";
+        
+        for ($i = 0; $i < $length; $i++) {
+            $password .= $alphabet[random_int(0, $last)];
+        }
+
+        return $password;
     }
 
     public function company(): BelongsTo

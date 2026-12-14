@@ -49,7 +49,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping
             $employee->company?->name,
             $employee->jobPosition?->name,
             $this->formatDate($employee->welcome_viewed_at),
-            $this->formatDate($employee->jd_viewed_at),
+            $this->formatDate($employee->signed_jd_uploaded_at),
             "{$completedFolders}/{$totalFolders}",
             $this->statusLabel($employee),
             $this->formatDate($employee->created_at),

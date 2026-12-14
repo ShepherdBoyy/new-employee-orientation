@@ -94,12 +94,22 @@ class CompanyController extends Controller
 
     public function destroy(Company $company): RedirectResponse
     {
+        $employeeCount = $company->users()->count();
+
+        if ($employeeCount > 0) {
+            return back()->withErrors([
+                "error" => "Cannot delete \"{$company->name}\" while it still has {$employeeCount} assigned "
+                    . str("employee")->plural($employeeCount)
+                    . ". Reassign or delete those employee first"
+            ]);
+        }
+
         if ($company->logo_path) {
             Storage::disk('public')->delete($company->logo_path);
         }
 
         AuditLogger::record(
-            "delete",
+            "deleted",
             "Deleted company \"{$company->name}\"",
             $company
         );

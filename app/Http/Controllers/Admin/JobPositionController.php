@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\JobPosition;
 use App\Models\Document;
+use App\Models\User;
 use App\Support\AuditLogger;
 use DB;
 use Illuminate\Http\JsonResponse;
@@ -89,6 +90,12 @@ class JobPositionController extends Controller
 
     public function destroy(JobPosition $jobPosition): RedirectResponse
     {
+        $employeeCount = $jobPosition->users()->count();
+
+        if ($employeeCount > 0) {
+            
+        }
+
         AuditLogger::record(
             "deleted",
             "Deleted job position \"{$jobPosition->name}\"",
@@ -102,7 +109,24 @@ class JobPositionController extends Controller
 
     public function destroyMultipleJobs(Request $request)
     {
-        $positions = JobPosition::whereIn("id", $request->ids)->get();
+        $validated = $request->validate([
+            "ids" => ["required", "array", "min:1"],
+            "ids.*" => ["integer", "exists:job_positions,id"]
+        ]);
+
+        $positions = JobPosition::whereIn("id", $validated["ids"])->withCount("users")->get();
+
+        $inUse = $positions->filter(fn(JobPosition $position) => $position->user_count > 0);
+
+        if ($inUse->isNotEmpty()) {
+            $list = $inUse
+                ->map(fn(JobPosition $position) => "{$position->name} ({$position->users_count})")
+                ->implode(", ");
+
+            return back()->withErrors([
+                "error" => "Nothing was deleted. These job positions are still assigned to employees: {$list}. Reassign those employee first"
+            ]);
+        }
 
         foreach ($positions as $position) {
             AuditLogger::record(
@@ -112,7 +136,7 @@ class JobPositionController extends Controller
             );
         }
 
-        JobPosition::destroy($request->ids);
+        JobPosition::destroy($validated["ids"]);
 
         return back()->with("success", "Multiple job positions deleted successfully");
     }
@@ -193,6 +217,18 @@ class JobPositionController extends Controller
     {
         $company = Company::find($company_id);
         $jobPosition = JobPosition::find($job_id);
+
+        $employeeCount = User::where("company_id", $company_id)
+            ->where("job_position_id", $job_id)
+            ->count();
+        
+        if ($employeeCount > 0) {
+            return back()->withErrors([
+                "error" => "Cannot unlink \"{$jobPosition?->name}\" from \"{$company?->name}\" while it is still assigned to {$employeeCount} "
+                    . str("employee")->plural($employeeCount)
+                    . " at this company. Reassign those employees first"
+            ]);
+        }
 
         DB::table('company_job_position')
             ->where('company_id', $company_id)

@@ -52,7 +52,7 @@ Route::middleware("test")->group(function () {
         // Jobs Assignment
         Route::get("/all-job-positions", [JobPositionController::class, "jobAssignments"])->name("all-jobs-positions.index");
         Route::post("/assign-jobs", [JobPositionController::class, 'assignJobs']);
-        Route::delete("/delete-assigned-job/{comapny_id}/{job_id}", [JobPositionController::class, 'deleteAssignedJob']);
+        Route::delete("/delete-assigned-job/{company_id}/{job_id}", [JobPositionController::class, 'deleteAssignedJob']);
         Route::post('/upload-jd', [JobPositionController::class, 'uploadJd']);
 
         // Folders

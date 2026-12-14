@@ -12,7 +12,7 @@ import {
 import { Trash2Icon } from "lucide-react";
 import { JobPosition } from "@/Pages/Admin/Types/job-position";
 import { router } from "@inertiajs/react";
-import { toast } from "sonner"
+import { toast } from "sonner";
 
 type Props = {
     ids: number[];
@@ -32,8 +32,15 @@ export default function DeleteSelectedJobs({
                 ids: ids,
             },
             onSuccess: (message) => {
-                setIds([])
+                setIds([]);
                 toast.success(message.props.success, { position: "top-center" });
+            },
+            onError: (errors) => {
+                onClose();
+                toast.error(
+                    Object.values(errors)[0] ?? "Could not delete the selected jobs",
+                    { position: "top-center" },
+                );
             },
         });
     }

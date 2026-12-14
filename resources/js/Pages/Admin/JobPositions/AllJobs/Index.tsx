@@ -14,6 +14,7 @@ import type { Paginated } from "../../Types/job-position";
 import { useDebouncedCallback } from "use-debounce";
 import { itemVariants, pageVariants } from "@/motion";
 import { motion } from "motion/react";
+import { toast } from "sonner";
 type Props = {
     jobs: Paginated<JobPosition>;
     filters: {
@@ -26,9 +27,21 @@ function Index({ jobs, filters }: Props) {
     function handleDelete() {
         if (!deletingJob) return;
 
-        router.delete(`/admin/jobs/${deletingJob.id}`, {
-            onSuccess: () => {
+        router.delete(`/admin/job-positions/${deletingJob.id}`, {
+            preserveScroll: true,
+            onSuccess: (message) => {
                 setDeletingJob(null);
+                toast.success(message.props.success, {
+                    position: "top-center",
+                });
+            },
+            onError: (errors) => {
+                setDeletingJob(null);
+                toast.error(
+                    Object.values(errors)[0] ??
+                        "Could not delete the job position",
+                    { position: "top-center" },
+                );
             },
         });
     }

@@ -80,7 +80,7 @@ function CompaniesIndex({ companies }: Props) {
             },
         });
     }
-    
+
     function confirmDelete() {
         if (!companyToDelete) return;
         router.delete(`/admin/companies/${companyToDelete.id}`, {
@@ -91,6 +91,13 @@ function CompaniesIndex({ companies }: Props) {
                 toast.success(message.props.success, {
                     position: "top-center",
                 });
+            },
+            onError: (errors) => {
+                setCompanyToDelete(null);
+                toast.error(
+                    Object.values(errors)[0] ?? "Could not delete the company",
+                    { position: "top-center" },
+                );
             },
         });
     }

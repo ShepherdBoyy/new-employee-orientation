@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exports\EmployeesExport;
 use App\Http\Controllers\Controller;
 use App\Mail\EmployeeWelcomeMail;
-use App\Models\Company; 
+use App\Models\Company;
 use App\Models\User;
 use App\Support\AuditLogger;
 use Auth;
@@ -13,6 +13,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
 use Mail;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class UserController extends Controller
 {
@@ -69,7 +71,7 @@ class UserController extends Controller
                 match ($request->input("status")) {
                     "acknowledged" => $query->whereHas("orientationAcknowledgement"),
                     "in_progress" => $query->whereDoesntHave("orientationAcknowledgement")->whereHas("folderCompletions"),
-                    "not_progress" => $query->whereDoesntHave("orientationAcknowledgement")->whereDoesntHave("folderCompletions"),
+                    "not_started" => $query->whereDoesntHave("orientationAcknowledgement")->whereDoesntHave("folderCompletions"),
                     default => $query
                 };
             })
@@ -116,7 +118,12 @@ class UserController extends Controller
             "employees" => $employees,
             "companies" => $companies,
             "stats" => $stats,
-            "filters" => $request->only(["search", "per_page"])
+            "filters" => [
+                "search" => $request->input("search"),
+                "company_id" => $request->input("company_id"),
+                "status" => $request->input("status"),
+                "per_page" => (int) $perPage,
+            ]
         ]);
     }
 
@@ -130,20 +137,34 @@ class UserController extends Controller
             "job_position_id" => ["nullable", "exists:job_positions,id"],
         ]);
 
-        $plainPassword = User::generateDefaultPassword($validated["name"]);
+        $plainPassword = $validated["role"] === "admin"
+            ? User::generateDefaultPassword($validated["name"])
+            : User::generateTemporaryPassword();
 
-        $user = User::create([
-            "name" => $validated["name"],
-            "email" => $validated["email"],
-            "role" => $validated["role"],
-            "company_id" => $validated["role"] === "admin" ? null : $validated["company_id"],
-            "job_position_id" => $validated['role'] === "admin" ? null : ($validated["job_position_id"] ?? null),
-            "password" => $plainPassword,
-            "expires_at" => $validated["role"] === "employee" ? now()->addDays(2) : null
-        ]);
+        try {
+            $user = DB::transaction(function () use ($validated, $plainPassword) {
+                $user = User::create([
+                    "name" => $validated["name"],
+                    "email" => $validated["email"],
+                    "role" => $validated["role"],
+                    "company_id" => $validated["role"] === "admin" ? null : $validated["company_id"],
+                    "job_position_id" => $validated['role'] === "admin" ? null : ($validated["job_position_id"] ?? null),
+                    "password" => $plainPassword,
+                    "expires_at" => $validated["role"] === "employee" ? now()->addDays(2) : null
+                ]);
 
-        if ($user->isEmployee()) {
-            Mail::to($user->email)->send(new EmployeeWelcomeMail($user, $plainPassword));
+                if ($user->isEmployee()) {
+                    Mail::to($user->email)->send(new EmployeeWelcomeMail($user, $plainPassword));
+                }
+
+                return $user;
+            });
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+
+            return back()->withErrors([
+                "email" => "The account was not created because the login e-mail could not be sent. Please check the mail settings and try again"
+            ]);
         }
 
         AuditLogger::record(
@@ -269,13 +290,19 @@ class UserController extends Controller
             abort(409, "This acknowledgement record failed its integrity check, so no certificate was issued. Please contact your system administrator");
         }
 
+        abort_if(
+            !$user->company,
+            422,
+            "This employee is no longer assigned to a company, so the module list for the certificate cannot be built. Assign the employee to a company first."
+        );
+
         AuditLogger::record(
             "exported",
             "Exported acknowledgement PDF for \"{$user->name}\"",
             $user
         );
 
-        $folders = $user->company->foldersForEmployee($user)->load("keyTopics.slides");
+        $folders = $user->orientationFolders()->load("keyTopics.slides");
 
         $modules = $folders
             ->map(function ($folder) {

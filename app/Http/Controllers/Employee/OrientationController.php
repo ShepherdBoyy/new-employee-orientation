@@ -90,7 +90,7 @@ class OrientationController extends Controller
             return redirect()->route("employee.completed");
         }
 
-        $folders = $user->company->foldersForEmployee($user);
+        $folders = $user->orientationFolders();
 
         $completedIds = FolderCompletion::where("user_id", $user->id)
             ->pluck("folder_id")
@@ -117,7 +117,7 @@ class OrientationController extends Controller
             ];
         });
 
-        $document = $user->company->document->where('job_position_id', $user->jobPosition->id)->first()?->file_path;
+        $document = $user->jobDescriptionPath();
 
         return Inertia::render("Employee/FolderList", [
             "folders" => $folderList,
@@ -376,7 +376,7 @@ class OrientationController extends Controller
 
         $acknowledgement = $user->orientationAcknowledgement;
 
-        $folders = $user->company->foldersForEmployee($user)->values();
+        $folders = $user->orientationFolders()->values();
 
         $completedIds = FolderCompletion::where("user_id", $user->id)
             ->pluck("folder_id")
@@ -402,7 +402,7 @@ class OrientationController extends Controller
 
     private function foldersFor(User $user): Collection
     {
-        return $user->company->foldersForEmployee($user)->values();
+        return $user->orientationFolders()->values();
     }
 
     private function isFolderVisibleTo(User $user, Folder $folder): bool

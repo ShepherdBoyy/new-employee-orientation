@@ -35,19 +35,23 @@ export default function Header({ user }: Props) {
                     </div>
 
                     <div className="flex flex-wrap gap-3 lg:pt-2">
-                        <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 backdrop-blur">
-                            <BriefcaseBusiness className="h-4 w-4 text-sky-400" />
-                            <span className="text-sm font-light">
-                                {user.jobPosition}
-                            </span>
-                        </div>
+                        {user.jobPosition && (
+                            <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 backdrop-blur">
+                                <BriefcaseBusiness className="h-4 w-4 text-sky-400" />
+                                <span className="text-sm font-light">
+                                    {user.jobPosition}
+                                </span>
+                            </div>
+                        )}
 
-                        <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 backdrop-blur">
-                            <Building2 className="h-4 w-4 text-emerald-400" />
-                            <span className="text-sm font-light">
-                                {user.companyName}
-                            </span>
-                        </div>
+                        {user.companyName && (
+                            <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 backdrop-blur">
+                                <Building2 className="h-4 w-4 text-emerald-400" />
+                                <span className="text-sm font-light">
+                                    {user.companyName}
+                                </span>
+                            </div>
+                        )}
                         {user.jd_path && (
                             <a
                                 href={`/storage/${user?.jd_path}`}
@@ -73,8 +77,7 @@ export default function Header({ user }: Props) {
                     {user.jd_path && !user.signed_jd_submitted && (
                         <p className="text-xs text-slate-400">
                             Download this, fill it out, sign it, then upload
-                            your signed copy in the final acknowledgement
-                            step.
+                            your signed copy in the final acknowledgement step.
                         </p>
                     )}
                 </div>
