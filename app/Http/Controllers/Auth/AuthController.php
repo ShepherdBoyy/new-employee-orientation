@@ -52,9 +52,7 @@ class AuthController extends Controller
                 "login_failed",
                 "Failed login attempt for {$credentials['email']}"
             );
-
-            // Logged only at the moment the limit is reached, so someone hammering
-            // the form cannot flood the audit trail.
+            
             if (RateLimiter::attempts($accountKey) === self::MAX_FAILURES_PER_ACCOUNT) {
                 AuditLogger::record(
                     "login_locked",

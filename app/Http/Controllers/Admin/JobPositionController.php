@@ -12,6 +12,7 @@ use DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\Storage;
@@ -46,7 +47,7 @@ class JobPositionController extends Controller
     {
         $validated = $request->validate([
             "name" => ["required", "string", "max:255", 'unique:job_positions'],
-            'employee_type' => ['required']
+            'employee_type' => ['required', Rule::in(['field', 'non_field'])]
         ]);
 
         $jobPosition = JobPosition::create($validated);
@@ -66,8 +67,8 @@ class JobPositionController extends Controller
     public function update(Request $request, JobPosition $jobPosition): RedirectResponse
     {
         $validated = $request->validate([
-            "name" => ["required", "string", "max:255"],
-            'employee_type' => ['required']
+            "name" => ["required", "string", "max:255", Rule::unique("job_positions", "name")->ignore($jobPosition->id)],
+            'employee_type' => ['required', Rule::in(['field', 'non_field'])]
         ]);
 
         $oldValues = $jobPosition->only(["name", "employee_type"]);
@@ -93,7 +94,7 @@ class JobPositionController extends Controller
         $employeeCount = $jobPosition->users()->count();
 
         if ($employeeCount > 0) {
-            
+
         }
 
         AuditLogger::record(
@@ -221,7 +222,7 @@ class JobPositionController extends Controller
         $employeeCount = User::where("company_id", $company_id)
             ->where("job_position_id", $job_id)
             ->count();
-        
+
         if ($employeeCount > 0) {
             return back()->withErrors([
                 "error" => "Cannot unlink \"{$jobPosition?->name}\" from \"{$company?->name}\" while it is still assigned to {$employeeCount} "
@@ -246,8 +247,14 @@ class JobPositionController extends Controller
 
     public function uploadJd(Request $request)
     {
-        $request->validate([
-            'pdf_file' => 'required|file|mimes:pdf|max:10240'
+        $validated = $request->validate([
+            'pdf_file' => ["required", "file", "mimes:pdf", "max:10240"],
+            "company_id" => ["required", "integer", "exists:companies,id"],
+            "job_position_id" => [
+                "required",
+                "integer",
+                Rule::exists("company_job_position", "job_position_id")->where("company_id", $request->input("company_id"))
+            ]
         ]);
 
         $document = null;
@@ -255,19 +262,26 @@ class JobPositionController extends Controller
         if ($request->hasFile('pdf_file')) {
             $file = $request->file('pdf_file');
 
-            $path = Storage::disk('public')->putFile('', $file);
+            $previousPath = Document::where("company_id", $validated["company_id"])
+                ->where("job_position_id", $validated["job_position_id"])
+                ->value("file_path");
+
+            $path = Storage::disk("public")->putFile("", $file);
 
             $document = Document::updateOrCreate(
                 [
-                    'company_id' => $request->company_id,
-                    'job_position_id' => $request->job_position_id,
+                    'company_id' => $validated["company_id"],
+                    'job_position_id' => $validated["job_position_id"],
                 ],
                 [
                     'file_path' => $path,
                     'orig_name' => $file->getClientOriginalName(),
                 ]
-
             );
+
+            if ($previousPath && $previousPath !== $path) {
+                Storage::disk("public")->delete($previousPath);
+            }
 
             if ($document->wasRecentlyCreated) {
                 AuditLogger::record(

@@ -57,11 +57,11 @@ export default function UploadJdDialog({
                             job_position_id: companyJobIds?.job_position_id,
                         })}
                         onSuccess={(success) => {
-                            toast.success(success?.props.success,{
+                            toast.success(success?.props.success, {
                                 position: "top-center",
                             });
                             onClose();
-                        }}  
+                        }}
                         className="space-y-5"
                     >
                         {({ errors }) => (
@@ -80,9 +80,13 @@ export default function UploadJdDialog({
                                         Select a pdf to upload.
                                     </FieldDescription>
                                     <FieldError>
-                                        {errors.pdf_file && (
+                                        {(errors.pdf_file ||
+                                            errors.job_position_id ||
+                                            errors.company_id) && (
                                             <div className="text-red-500 text-sm">
-                                                {errors.pdf_file}
+                                                {errors.pdf_file ??
+                                                    errors.job_position_id ??
+                                                    errors.company_id}
                                             </div>
                                         )}
                                     </FieldError>

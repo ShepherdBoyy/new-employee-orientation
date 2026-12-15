@@ -11,6 +11,7 @@ use App\Models\Slide;
 use App\Models\SlideView;
 use App\Models\User;
 use App\Notifications\OrientationCompleted;
+use App\Rules\Base64Image;
 use App\Support\Base64FileStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -135,7 +136,7 @@ class OrientationController extends Controller
     public function showFolder(Folder $folder): Response|RedirectResponse
     {
         $user = Auth::user();
-        
+
         abort_unless($this->isFolderVisibleTo($user, $folder), 403, "You do not have access to this folder");
 
         if (!$this->previousModulesCompleted($user, $folder)) {
@@ -159,7 +160,7 @@ class OrientationController extends Controller
                     "topic_name" => $topic->label
                 ]);
             })->values();
-        
+
         $viewedSlideIds = SlideView::where("user_id", $user->id)
             ->whereIn("slide_id", $slides->pluck("id"))
             ->pluck("slide_id")
@@ -189,13 +190,13 @@ class OrientationController extends Controller
         $position = $slideIds->search($slide->id);
 
         abort_if($position === false, 404);
-        
+
         $earlierIds = $slideIds->take($position);
 
         $viewedEarlier = SlideView::where("user_id", $user->id)
             ->whereIn("slide_id", $earlierIds)
             ->count();
-        
+
         if ($viewedEarlier < $earlierIds->count()) {
             return response()->json([
                 "message" => "Previous slides in this module must be viewed first"
@@ -301,8 +302,8 @@ class OrientationController extends Controller
                     }
                 }
             ],
-            "signature" => ["required", "string"],
-            "photo" => ["required", "string"],
+            "signature" => ["required", "string", new Base64Image(maxBytes: 2 * 1024 * 1024)],
+            "photo" => ["required", "string", new Base64Image(maxBytes: 5 * 1024 * 1024)],
             "consented" => ["required", "accepted"]
         ]);
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Rules\Base64Image;
 use App\Support\AuditLogger;
 use App\Support\Base64FileStorage;
 use Illuminate\Http\RedirectResponse;
@@ -76,7 +77,7 @@ class ProfileController extends Controller
         $user = Auth::user();
 
         $validated = $request->validate([
-            "signature" => ["required", "string"]
+            "signature" => ["required", "string", new Base64Image(maxBytes: 2 * 1024 * 1024)]
         ]);
 
         $hadSignature = $user->hasSignature();
