@@ -211,6 +211,48 @@ class UserController extends Controller
         return back()->with("success", "User updated successfully");
     }
 
+    public function resendCredentials(User $user): RedirectResponse
+    {
+        if (!$user->isEmployee()) {
+            return back()->withErrors([
+                "error" => "Credentials can only be resent to employee accounts"
+            ]);
+        }
+
+        if (!$user->hasAcknowledgedOrientation()) {
+            return back()->withErrors([
+                "error" => "{$user->name} has already completed orientation, so there is no need for new credentials"
+            ]);
+        }
+
+        $plainPassword = User::generateTemporaryPassword();
+
+        try {
+            DB::transaction(function () use ($user, $plainPassword) {
+                $user->password = $plainPassword;
+                $user->expires_at = now()->addDays(2);
+                $user->setRememberToken(Str::random(60));
+                $user->save();
+
+                Mail::to($user->email)->send(new EmployeeWelcomeMail($user, $plainPassword));
+            });
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+
+            return back()->withErrors([
+                "error" => "The e-mail could not be sent, so the password was not changed. Please check the mail settings and try again"
+            ]);
+        }
+
+        AuditLogger::record(
+            "credentials_resent",
+            "New login credentials were sent to employee \"{$user->name}\" ({$user->email})",
+            $user
+        );
+
+        return back()->with("success", "New credentials were sent to {$user->email}");
+    }
+
     public function destroy(User $user): RedirectResponse
     {
         AuditLogger::record(

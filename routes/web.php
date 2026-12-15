@@ -88,6 +88,7 @@ Route::middleware("test")->group(function () {
         Route::post("/users", [UserController::class, "store"])->name("users.store");
         Route::put("/users/{user}", [UserController::class, "update"])->name("users.update");
         Route::delete("/users/{user}", [UserController::class, "destroy"])->name("users.destroy");
+        Route::post("/users/{user}/resend-credentials", [UserController::class, "resendCredentials"])->name("users.resend-credentials");
         Route::get("/users/employees/{user}/progress", [UserController::class, "progress"])->name("users.employees.progress");
         Route::get("/users/employees/{user}/acknowledgement/pdf", [UserController::class, "exportAcknowledgementPdf"])->name("users.employees.acknowledgement-pdf");
         Route::get("/users/employees/{user}/signed-jd", [UserController::class, "downloadSignedJobDescription"])->name("users.employees.signed-jd");
