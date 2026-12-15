@@ -15,6 +15,7 @@ interface EmployeeTableProps {
     onView: (employee: Employee) => void;
     onEdit: (employee: Employee) => void;
     onDelete: (employee: Employee) => void;
+    onResendCredentials: (employee: Employee) => void;
 }
 
 export default function EmployeeTable({
@@ -22,6 +23,7 @@ export default function EmployeeTable({
     onView,
     onDelete,
     onEdit,
+    onResendCredentials
 }: EmployeeTableProps) {
     return (
         <div className="overflow-hidden rounded-xl border bg-card">
@@ -45,6 +47,7 @@ export default function EmployeeTable({
                                 onView={onView}
                                 onEdit={onEdit}
                                 onDelete={onDelete}
+                                onResendCredentials={onResendCredentials}
                             />
                         ))
                     ) : (

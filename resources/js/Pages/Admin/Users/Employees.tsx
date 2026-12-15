@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 import { useForm, router } from "@inertiajs/react";
 import EmployeeTable from "./components/EmployeeTable";
-import { Plus, Trash2, Users2, FileDown } from "lucide-react";
+import { Plus, Trash2, Users2, FileDown, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,6 +49,7 @@ import AppPagination from "@/Layout/Pagination";
 import EmployeeFilters from "./components/EmployeeFilters";
 import type { Paginated } from "../Types/job-position";
 import EmployeeDetailsDrawer from "./components/EmployeeDetailsDrawer";
+import { toast } from "sonner";
 export interface Employee {
     id: number;
     name: string;
@@ -97,6 +98,9 @@ function Employees({
         null,
     );
     const [deletingEmployee, setDeletingEmployee] = useState<Employee | null>(
+        null,
+    );
+    const [resendingEmployee, setResendingEmployee] = useState<Employee | null>(
         null,
     );
     const [viewingEmployee, setViewingEmployee] =
@@ -214,6 +218,32 @@ function Employees({
             setDeletingEmployee(null);
         }
     }
+
+    function handleResendConfirm() {
+        if (!resendingEmployee) return;
+
+        router.post(
+            `/admin/users/${resendingEmployee.id}/resend-credentials`,
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: (message) => {
+                    toast.success(message.props.success, {
+                        position: "top-center",
+                    });
+                },
+                onError: (errors) => {
+                    toast.error(
+                        Object.values(errors)[0] ??
+                            "Could not resend the credentials",
+                        { position: "top-center" },
+                    );
+                },
+                onFinish: () => setResendingEmployee(null),
+            },
+        );
+    }
+
     const hasActiveFilters =
         search.trim() !== "" ||
         companyFilter !== "all" ||
@@ -396,6 +426,7 @@ function Employees({
                             }}
                             onEdit={openEdit}
                             onDelete={setDeletingEmployee}
+                            onResendCredentials={setResendingEmployee}
                         />
                     </div>
                 )}
@@ -592,6 +623,32 @@ function Employees({
                             className=""
                         >
                             Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog
+                open={!!resendingEmployee}
+                onOpenChange={(o) => !o && setResendingEmployee(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogMedia>
+                            <KeyRound />
+                        </AlertDialogMedia>
+                        <AlertDialogTitle>Resend credentials?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            A new password will be generated and e-mailed to{" "}
+                            {resendingEmployee?.email}. Their current password
+                            will stop working, and their access will be extended
+                            to 2 days from now.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleResendConfirm}>
+                            Send credentials
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

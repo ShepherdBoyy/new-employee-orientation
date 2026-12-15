@@ -1,8 +1,7 @@
-import React from "react";
 import {
     CalendarClock,
     EllipsisVertical,
-    Eye,
+    KeyRound,
     Pencil,
     Trash2,
 } from "lucide-react";
@@ -30,6 +29,7 @@ interface EmployeeTableRowProps {
     onView: (employee: Employee) => void;
     onEdit: (employee: Employee) => void;
     onDelete: (employee: Employee) => void;
+    onResendCredentials: (employee: Employee) => void;
 }
 
 export default function EmployeeTableRow({
@@ -37,6 +37,7 @@ export default function EmployeeTableRow({
     onView,
     onEdit,
     onDelete,
+    onResendCredentials,
 }: EmployeeTableRowProps) {
     const progressPct =
         employee.total_folders > 0
@@ -179,6 +180,22 @@ export default function EmployeeTableRow({
                             <Pencil className="size-4" />
                             Edit
                         </DropdownMenuItem>
+
+                        {employee.status !== "acknowledged" && (
+                            <>
+                                <DropdownMenuSeparator />
+
+                                <DropdownMenuItem
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onResendCredentials(employee);
+                                    }}
+                                >   
+                                    <KeyRound className="size-4" />
+                                    Resend credentials
+                                </DropdownMenuItem>
+                            </>
+                        )}
 
                         <DropdownMenuSeparator />
 
