@@ -75,13 +75,23 @@ export default function FolderViewer({
     const reportQueue = useRef<Promise<unknown>>(Promise.resolve());
 
     function reportSlideViewed(slideId: number) {
-        if (isCompleted || reportedIds.current.has(slideId)) return;
-        reportedIds.current.add(slideId);
+        if (isCompleted) return;
+        const index = slides.findIndex((s) => s.id === slideId);
 
         reportQueue.current = reportQueue.current
-            .then(() => axios.post(`/orientation/slides/${slideId}/viewed`))
-            .catch(() => {
-                reportedIds.current.delete(slideId);
+            .then(async () => {
+                for (const slide of slides.slice(0, index + 1)) {
+                    if (reportedIds.current.has(slide.id)) continue;
+                    await axios.post(`/orientation/slides/${slide.id}/viewed`);
+                    reportedIds.current.add(slide.id);
+                }
+            })
+            .catch((err) => {
+                console.error(
+                    "Slide view failed:",
+                    err.response?.status,
+                    err.response?.data?.message,
+                );
             });
     }
 
@@ -103,12 +113,10 @@ export default function FolderViewer({
         reportSlideViewed(slideId);
     }
 
-    // Images count as viewed once they are on screen; videos only when they end.
     useEffect(() => {
         if (currentSlide && currentSlide.type === "image") {
             reportSlideViewed(currentSlide.id);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentSlide?.id]);
 
     function goToIndex(index: number) {
@@ -136,8 +144,6 @@ export default function FolderViewer({
     async function handleComplete() {
         setCompleting(true);
 
-        // Make sure every queued "slide viewed" report has reached the server
-        // before asking it to complete the module.
         await reportQueue.current;
 
         router.post(

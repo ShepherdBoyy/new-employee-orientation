@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId("user_id")->constrained()->cascadeOnDelete();
             $table->foreignId("slide_id")->constrained()->cascadeOnDelete();
-            $table->timestamp("viewed+_at");
+            $table->timestamp("viewed_at");
         });
     }
 
