@@ -181,7 +181,9 @@ class OrientationController extends Controller
     public function recordSlideView(Slide $slide): JsonResponse
     {
         $user = Auth::user();
-        $folder = $slide->folder;
+        $folder = $slide->keyTopic?->folder ?? $slide->folder;
+
+        abort_if($folder === null, 404, "This slide is not attached to a module");
 
         abort_unless($this->isFolderVisibleTo($user, $folder), 403, "You do not have access to this module");
         abort_unless($this->previousModulesCompleted($user, $folder), 403, "You must complete the previous module first");
@@ -214,9 +216,8 @@ class OrientationController extends Controller
     public function completeFolder(Folder $folder): RedirectResponse
     {
         $user = Auth::user();
-        $folders = $user->company->foldersForEmployee($user);
 
-        abort_unless($folders->contains("id", $folder->id), 403);
+        abort_unless($this->isFolderVisibleTo($user, $folder), 403);
 
         if (!$user->hasCompletedFolder($folder)) {
             if (!$this->previousModulesCompleted($user, $folder)) {

@@ -48,6 +48,6 @@ class Slide extends Model
 
     public function keyTopic(): BelongsTo
     {
-        return $this->belongsTo(FolderKeyTopic::class);
+        return $this->belongsTo(FolderKeyTopic::class, "folder_key_topic_id");
     }
 }
