@@ -95,7 +95,11 @@ class JobPositionController extends Controller
         $employeeCount = $jobPosition->users()->count();
 
         if ($employeeCount > 0) {
-
+            return back()->withErrors([
+                "error" => "Cannot delete \"{$jobPosition->name}\" while it is still assigned to {$employeeCount} "
+                    . str("employee")->plural($employeeCount)
+                    . ". Reassign those employees first"
+            ]);
         }
 
         $jdPaths = Document::where("job_position_id", $jobPosition->id)->pluck("file_path");
