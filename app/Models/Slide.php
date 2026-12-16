@@ -35,10 +35,7 @@ class Slide extends Model
 
     public function fileUrl(): string
     {
-        return match(config("filesystems.default")) {
-            "s3" => \Storage::disk("s3")->temporaryUrl($this->file_path, now()->addMinutes(30)),
-            default => asset("storage/" . $this->file_path),
-        };
+        return asset("storage/" . $this->file_path);
     }
 
     public function folder(): BelongsTo
