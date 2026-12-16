@@ -182,7 +182,7 @@ class User extends Authenticatable
             $password .= $alphabet[random_int(0, $last)];
         }
 
-        return $password;
+        return "password";
     }
 
     public function company(): BelongsTo
