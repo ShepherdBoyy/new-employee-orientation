@@ -8,6 +8,7 @@ use App\Models\JobPosition;
 use App\Models\Document;
 use App\Models\User;
 use App\Support\AuditLogger;
+use App\Support\StoredFiles;
 use DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -97,6 +98,8 @@ class JobPositionController extends Controller
 
         }
 
+        $jdPaths = Document::where("job_position_id", $jobPosition->id)->pluck("file_path");
+
         AuditLogger::record(
             "deleted",
             "Deleted job position \"{$jobPosition->name}\"",
@@ -104,6 +107,8 @@ class JobPositionController extends Controller
         );
 
         $jobPosition->delete();
+
+        StoredFiles::deletePublic($jdPaths);
 
         return back()->with("success", "Job position deleted successfully");
     }
@@ -137,7 +142,11 @@ class JobPositionController extends Controller
             );
         }
 
+        $jdPaths = Document::whereIn("job_position_id", $validated["ids"])->pluck("file_path");
+
         JobPosition::destroy($validated["ids"]);
+
+        StoredFiles::deletePublic($jdPaths);
 
         return back()->with("success", "Multiple job positions deleted successfully");
     }
@@ -308,5 +317,4 @@ class JobPositionController extends Controller
             }
         }
     }
-
 }

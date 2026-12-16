@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\Document;
+use App\Models\Slide;
 use App\Support\AuditLogger;
+use App\Support\StoredFiles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -104,9 +106,10 @@ class CompanyController extends Controller
             ]);
         }
 
-        if ($company->logo_path) {
-            Storage::disk('public')->delete($company->logo_path);
-        }
+        $filePaths = Slide::whereIn("folder_id", $company->folders()->select("id"))
+            ->pluck("file_path")
+            ->merge(Document::where("company_id", $company->id)->pluck("file_path"))
+            ->push($company->logo_path);
 
         AuditLogger::record(
             "deleted",
@@ -115,6 +118,8 @@ class CompanyController extends Controller
         );
 
         $company->delete();
+
+        StoredFiles::deletePublic($filePaths);
 
         return back()->with("success", "Company deleted successfully");
     }

@@ -92,6 +92,18 @@ class User extends Authenticatable
         return $this->company->foldersForEmployee($this);
     }
 
+    public function privateFilePaths(): array
+    {
+        $acknowledgement = $this->orientationAcknowledgement;
+
+        return array_values(array_filter([
+            $this->signed_jd_path,
+            $this->signature_path,
+            $acknowledgement?->getRawOriginal("signature_path"),
+            $acknowledgement?->getRawOriginal("photo_path"),
+        ]));
+    }
+
     public function hasCompletedFolder(Folder $folder): bool
     {
         return $this->folderCompletions()

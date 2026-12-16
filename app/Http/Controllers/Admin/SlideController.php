@@ -9,6 +9,7 @@ use App\Models\FolderKeyTopic;
 use App\Models\Slide;
 use App\Support\AuditLogger;
 use App\Support\PresentationPanelData;
+use App\Support\StoredFiles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -71,7 +72,7 @@ class SlideController extends Controller
                 ? "video"
                 : "image";
 
-            $path = Storage::disk('public')->putFile($storageFolder, $file);
+            $path = Storage::disk(StoredFiles::PUBLIC_DISK)->putFile($storageFolder, $file);
 
             Slide::create([
                 "folder_id" => $folder->id,
@@ -114,9 +115,6 @@ class SlideController extends Controller
     {
         abort_if($slide->folder_id !== $folder->id, 403);
 
-        Storage::disk(config("filesystems.default"))
-            ->delete($slide->file_path);
-
         AuditLogger::record(
             "deleted",
             "Deleted a slide from folder \"{$folder->name}\"",
@@ -124,6 +122,8 @@ class SlideController extends Controller
         );
 
         $slide->delete();
+
+        StoredFiles::deletePublic([$slide->file_path]);
 
         return back()->with("success", "Slide deleted successfully");
     }

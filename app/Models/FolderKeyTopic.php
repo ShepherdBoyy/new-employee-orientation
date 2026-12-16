@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\StoredFiles;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,9 +39,7 @@ class FolderKeyTopic extends Model
         });
 
         static::deleting(function (FolderKeyTopic $topic) {
-            $topic->slides->each(function ($slide) {
-                Storage::disk(config("filesystems.default"))->delete($slide->file_path);
-            });
+            StoredFiles::deletePublic($topic->slides->pluck("file_path"));
         });
     }
 

@@ -8,6 +8,7 @@ use App\Mail\EmployeeWelcomeMail;
 use App\Models\Company;
 use App\Models\User;
 use App\Support\AuditLogger;
+use App\Support\StoredFiles;
 use Auth;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -255,6 +256,8 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
+        $privatePaths = $user->privateFilePaths();
+
         AuditLogger::record(
             "deleted",
             ucfirst($user->role) . " \"{$user->name}\" ({$user->email}) was deleted",
@@ -262,6 +265,8 @@ class UserController extends Controller
         );
 
         $user->delete();
+
+        StoredFiles::deletePrivate($privatePaths);
 
         return back()->with("success", "User deleted successfully");
     }

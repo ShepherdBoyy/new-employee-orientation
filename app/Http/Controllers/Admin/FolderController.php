@@ -10,11 +10,11 @@ use App\Models\Slide;
 use App\Models\User;
 use App\Support\AuditLogger;
 use App\Support\PresentationPanelData;
+use App\Support\StoredFiles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Storage;
 
 class FolderController extends Controller
 {
@@ -105,9 +105,7 @@ class FolderController extends Controller
 
     public function destroy(Folder $folder, Request $request): RedirectResponse
     {
-        Slide::where("folder_id", $folder->id)->get()->each(function (Slide $slide) {
-            Storage::disk(config("filesystems.default"))->delete($slide->file_path);
-        });
+        $slidePaths = Slide::where("folder_id", $folder->id)->pluck("file_path");
 
         $company = Company::findOrFail($folder->company_id);
 
@@ -118,6 +116,8 @@ class FolderController extends Controller
         );
 
         $folder->delete();
+
+        StoredFiles::deletePublic($slidePaths);
 
         if ($request->isLinkActive) {
             return redirect()->route('admin.folders.company', $company->slug)
